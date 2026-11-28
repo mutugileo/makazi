@@ -164,15 +164,33 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Submit vacation notice
+      // Review & sign -> Add signature -> Type signature -> Sign & send
       await tester.ensureVisible(
         find.byKey(const ValueKey('submit_vacation_notice_button')),
       );
       await tester.tap(
         find.byKey(const ValueKey('submit_vacation_notice_button')),
       );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Awaiting your signature'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('add_vacation_signature_button')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('add_vacation_signature_button')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('sig_tab_type')));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('sign_and_send_vacation_notice_button')),
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('sign_and_send_vacation_notice_button')),
+      );
       await tester.pumpAndSettle();
 
       // Now active notice view shows requirements checklist
@@ -190,9 +208,12 @@ void main() {
       );
 
       // Tap withdraw notice
-      await tester.tap(
-        find.byKey(const ValueKey('withdraw_vacation_notice_button')),
+      final withdrawButton = find.byKey(
+        const ValueKey('withdraw_vacation_notice_button'),
       );
+      await tester.ensureVisible(withdrawButton);
+      await tester.pumpAndSettle();
+      await tester.tap(withdrawButton);
       await tester.pumpAndSettle();
 
       // Confirmation dialog shows
@@ -203,7 +224,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Returned to form view
-      expect(find.text('Submit vacation notice'), findsOneWidget);
+      expect(find.text('Review & sign'), findsOneWidget);
     },
   );
 

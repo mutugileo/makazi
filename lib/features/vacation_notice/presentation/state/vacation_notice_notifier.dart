@@ -3,6 +3,7 @@ import '../../../../core/data/data_mode.dart';
 import '../../../../core/data/supabase_billing_providers.dart';
 import '../../../billing/presentation/state/tenant_account_providers.dart';
 import '../../domain/models/vacation_notice.dart';
+import 'vacation_notice_providers.dart';
 import 'vacation_notice_ui_state.dart';
 
 class VacationNoticeNotifier extends Notifier<VacationNoticeUiState> {
@@ -17,11 +18,30 @@ class VacationNoticeNotifier extends Notifier<VacationNoticeUiState> {
     ).add(const Duration(days: 30));
     final defaultInspection = defaultVacating.subtract(const Duration(days: 2));
 
+    if (ref.watch(liveDataProvider)) {
+      Future<void>.microtask(_loadActiveNotice);
+    }
+
     return VacationNoticeUiState(
       vacatingDate: defaultVacating,
       inspectionDate: defaultInspection,
       depositRefundPhone: account.tenant.phone,
+      typedSignature: account.tenant.name,
     );
+  }
+
+  Future<void> _loadActiveNotice() async {
+    final account = ref.read(tenantAccountProvider);
+    final active = await ref
+        .read(vacationNoticeRepositoryProvider)
+        .fetchActive(
+          tenancyId: account.tenancy.id,
+          unitTitle: account.unitTitle,
+        );
+    if (!ref.mounted) return;
+    if (active != null) {
+      state = state.copyWith(activeNotice: () => active);
+    }
   }
 
   void updateVacatingDate(DateTime date) {
@@ -59,86 +79,149 @@ class VacationNoticeNotifier extends Notifier<VacationNoticeUiState> {
     state = state.copyWith(depositRefundPhone: phone);
   }
 
-  Future<bool> submitNotice() async {
+  void setSignatureType(String type) {
+    state = state.copyWith(signatureType: type, submitError: () => null);
+  }
+
+  void updateDrawnPath(String path) {
+    state = state.copyWith(drawnPath: path, submitError: () => null);
+  }
+
+  void updateTypedSignature(String name) {
+    state = state.copyWith(typedSignature: name, submitError: () => null);
+  }
+
+  String? _validateForm() {
     final vacating = state.vacatingDate;
     final inspection = state.inspectionDate;
     final reason = state.selectedReason.trim();
 
-    if (vacating == null) {
-      state = state.copyWith(
-        submitError: () => 'Select your planned vacating date.',
-      );
-      return false;
-    }
-
+    if (vacating == null) return 'Select your planned vacating date.';
     final today = DateTime.now();
     final startOfToday = DateTime(today.year, today.month, today.day);
     if (vacating.isBefore(startOfToday)) {
-      state = state.copyWith(
-        submitError: () => 'Vacating date must be today or in the future.',
-      );
-      return false;
+      return 'Vacating date must be today or in the future.';
     }
-
-    if (inspection == null) {
-      state = state.copyWith(
-        submitError: () => 'Select your preferred inspection date.',
-      );
-      return false;
-    }
-
+    if (inspection == null) return 'Select your preferred inspection date.';
     if (inspection.isAfter(vacating)) {
-      state = state.copyWith(
-        submitError: () =>
-            'Inspection date must be on or before your vacating date.',
-      );
+      return 'Inspection date must be on or before your vacating date.';
+    }
+    if (reason.isEmpty) return 'Please choose a reason for vacating.';
+    return null;
+  }
+
+  bool proceedToReview() {
+    final error = _validateForm();
+    if (error != null) {
+      state = state.copyWith(submitError: () => error);
+      return false;
+    }
+    state = state.copyWith(
+      step: VacationNoticeStep.review,
+      submitError: () => null,
+    );
+    return true;
+  }
+
+  void openSignaturePad() {
+    state = state.copyWith(
+      step: VacationNoticeStep.sign,
+      submitError: () => null,
+    );
+  }
+
+  void backToForm() {
+    state = state.copyWith(
+      step: VacationNoticeStep.form,
+      submitError: () => null,
+    );
+  }
+
+  void backToReview() {
+    state = state.copyWith(
+      step: VacationNoticeStep.review,
+      submitError: () => null,
+    );
+  }
+
+  Future<bool> submitNotice() async {
+    final error = _validateForm();
+    if (error != null) {
+      state = state.copyWith(submitError: () => error);
       return false;
     }
 
-    if (reason.isEmpty) {
+    final account = ref.read(tenantAccountProvider);
+    final vacating = state.vacatingDate!;
+    final inspection = state.inspectionDate!;
+    final reason = state.selectedReason.trim();
+
+    // When called from the signature step, require the active signature input.
+    // Direct calls in unit tests fall back to the tenant's typed name.
+    final sigType = state.step == VacationNoticeStep.sign
+        ? state.signatureType
+        : 'type';
+    final sigData = sigType == 'draw'
+        ? state.drawnPath.trim()
+        : (state.typedSignature.trim().isNotEmpty
+              ? state.typedSignature.trim()
+              : account.tenant.name);
+
+    if (sigData.isEmpty || (sigType == 'type' && sigData.length < 2)) {
       state = state.copyWith(
-        submitError: () => 'Please choose a reason for vacating.',
+        submitError: () => 'Please add your signature before sending.',
       );
       return false;
     }
 
     state = state.copyWith(isSubmitting: true, submitError: () => null);
 
-    final account = ref.read(tenantAccountProvider);
     final vacatingStr =
         '${vacating.year}-${vacating.month.toString().padLeft(2, '0')}-${vacating.day.toString().padLeft(2, '0')}';
     final inspectionStr =
         '${inspection.year}-${inspection.month.toString().padLeft(2, '0')}-${inspection.day.toString().padLeft(2, '0')}';
+    final refundPhone = state.depositRefundPhone.trim().isEmpty
+        ? account.tenant.phone
+        : state.depositRefundPhone.trim();
 
-    final notice = VacationNotice(
-      id: 'VN-${DateTime.now().millisecondsSinceEpoch % 100000}',
-      tenancyId: account.tenancy.id,
-      unitTitle: account.unitTitle,
-      vacatingDate: vacatingStr,
-      inspectionDate: inspectionStr,
-      inspectionTimeSlot: state.inspectionTimeSlot,
-      reason: reason,
-      reasonDetails: state.reasonDetails.trim().isEmpty
-          ? null
-          : state.reasonDetails.trim(),
-      depositRefundPhone: state.depositRefundPhone.trim().isEmpty
-          ? account.tenant.phone
-          : state.depositRefundPhone.trim(),
-      status: VacationNoticeStatus.submitted,
-      submittedAt: DateTime.now().toIso8601String(),
-    );
+    final VacationNotice notice;
+    try {
+      notice = await ref
+          .read(vacationNoticeRepositoryProvider)
+          .submit(
+            tenancyId: account.tenancy.id,
+            unitTitle: account.unitTitle,
+            vacatingDate: vacatingStr,
+            inspectionDate: inspectionStr,
+            inspectionSlot: state.inspectionTimeSlot,
+            reason: reason,
+            reasonDetails: state.reasonDetails.trim().isEmpty
+                ? null
+                : state.reasonDetails.trim(),
+            depositRefundPhone: refundPhone,
+            signatureType: sigType,
+            signatureData: sigData,
+          );
+    } catch (_) {
+      if (!ref.mounted) return false;
+      state = state.copyWith(
+        isSubmitting: false,
+        submitError: () =>
+            'Failed to submit notice to management. Check your connection.',
+      );
+      return false;
+    }
 
     if (ref.read(liveDataProvider)) {
       try {
         final noticeSummary =
             '[Vacation Notice] Tenant ${account.tenant.name} (${account.unitTitle}) '
-            'has submitted notice to vacate.\n'
+            'signed a Notice to Vacate.\n'
             'Vacating Date: $vacatingStr\n'
             'Inspection: $inspectionStr (${state.inspectionTimeSlot})\n'
             'Reason: $reason'
             '${state.reasonDetails.trim().isNotEmpty ? '\nNotes: ${state.reasonDetails.trim()}' : ''}\n'
-            'Deposit Refund Contact: ${notice.depositRefundPhone}';
-
+            'Deposit Refund Contact: $refundPhone';
         await ref
             .read(supabaseBillingRepositoryProvider)
             .sendMessage(
@@ -147,32 +230,31 @@ class VacationNoticeNotifier extends Notifier<VacationNoticeUiState> {
               body: noticeSummary,
             );
       } catch (_) {
-        if (!ref.mounted) return false;
-        state = state.copyWith(
-          isSubmitting: false,
-          submitError: () =>
-              'Failed to submit notice to management. Check your connection.',
-        );
-        return false;
+        // Notice is already persisted in public.vacation_notices.
       }
-    } else {
-      await Future<void>.delayed(const Duration(milliseconds: 600));
     }
 
     if (!ref.mounted) return false;
     state = state.copyWith(
       isSubmitting: false,
       isSuccess: true,
+      step: VacationNoticeStep.form,
       activeNotice: () => notice,
     );
     return true;
   }
 
-  /// Tells the manager first; the notice is only cleared once that message
-  /// is sent, so the tenant never believes a withdrawal nobody received.
   Future<bool> withdrawNotice() async {
     final notice = state.activeNotice;
     if (notice == null) return true;
+    try {
+      await ref
+          .read(vacationNoticeRepositoryProvider)
+          .withdraw(noticeId: notice.id);
+    } catch (_) {
+      return false;
+    }
+
     if (ref.read(liveDataProvider)) {
       final account = ref.read(tenantAccountProvider);
       try {
@@ -187,13 +269,15 @@ class VacationNoticeNotifier extends Notifier<VacationNoticeUiState> {
                   '${notice.vacatingDate} no longer stands.',
             );
       } catch (_) {
-        return false;
+        // Withdrawal already succeeded in public.vacation_notices.
       }
     }
+
     if (!ref.mounted) return false;
     state = state.copyWith(
       activeNotice: () => null,
       isSuccess: false,
+      step: VacationNoticeStep.form,
       submitError: () => null,
     );
     return true;

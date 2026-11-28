@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import '../../domain/models/vacation_notice.dart';
 
+enum VacationNoticeStep { form, review, sign }
+
 @immutable
 class VacationNoticeUiState {
   const VacationNoticeUiState({
@@ -11,6 +13,10 @@ class VacationNoticeUiState {
     this.selectedReason = 'Relocation / Job Transfer',
     this.reasonDetails = '',
     this.depositRefundPhone = '',
+    this.step = VacationNoticeStep.form,
+    this.signatureType = 'draw',
+    this.drawnPath = '',
+    this.typedSignature = '',
     this.isSubmitting = false,
     this.submitError,
     this.isSuccess = false,
@@ -23,11 +29,19 @@ class VacationNoticeUiState {
   final String selectedReason;
   final String reasonDetails;
   final String depositRefundPhone;
+  final VacationNoticeStep step;
+  final String signatureType;
+  final String drawnPath;
+  final String typedSignature;
   final bool isSubmitting;
   final String? submitError;
   final bool isSuccess;
 
   bool get hasActiveNotice => activeNotice != null && activeNotice!.isActive;
+
+  bool get hasValidSignature => signatureType == 'draw'
+      ? drawnPath.trim().isNotEmpty
+      : typedSignature.trim().length >= 2;
 
   VacationNoticeUiState copyWith({
     VacationNotice? Function()? activeNotice,
@@ -37,6 +51,10 @@ class VacationNoticeUiState {
     String? selectedReason,
     String? reasonDetails,
     String? depositRefundPhone,
+    VacationNoticeStep? step,
+    String? signatureType,
+    String? drawnPath,
+    String? typedSignature,
     bool? isSubmitting,
     String? Function()? submitError,
     bool? isSuccess,
@@ -51,6 +69,10 @@ class VacationNoticeUiState {
       selectedReason: selectedReason ?? this.selectedReason,
       reasonDetails: reasonDetails ?? this.reasonDetails,
       depositRefundPhone: depositRefundPhone ?? this.depositRefundPhone,
+      step: step ?? this.step,
+      signatureType: signatureType ?? this.signatureType,
+      drawnPath: drawnPath ?? this.drawnPath,
+      typedSignature: typedSignature ?? this.typedSignature,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       submitError: submitError != null ? submitError() : this.submitError,
       isSuccess: isSuccess ?? this.isSuccess,

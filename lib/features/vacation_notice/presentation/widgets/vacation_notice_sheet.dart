@@ -5,7 +5,11 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../billing/presentation/state/tenant_account_providers.dart';
+import '../../../billing/presentation/state/tenant_account_state.dart';
+import '../state/vacation_notice_notifier.dart';
 import '../state/vacation_notice_providers.dart';
+import '../state/vacation_notice_ui_state.dart';
+import 'signature_pad.dart';
 
 class VacationNoticeSheet extends ConsumerWidget {
   const VacationNoticeSheet({super.key});
@@ -157,18 +161,28 @@ class VacationNoticeSheet extends ConsumerWidget {
                           );
                         },
                       )
-                    : _NoticeFormView(
+                    : state.step == VacationNoticeStep.review
+                    ? _ReviewNoticeView(
+                        state: state,
+                        account: account,
+                        formatDate: _formatDate,
+                        primaryColor: companyTheme.primaryColor,
+                        onBack: notifier.backToForm,
+                        onAddSignature: notifier.openSignaturePad,
+                      )
+                    : state.step == VacationNoticeStep.sign
+                    ? _SignNoticeView(
                         state: state,
                         notifier: notifier,
-                        companyThemePrimary: companyTheme.primaryColor,
-                        formatDate: _formatDate,
-                        onSubmit: () async {
+                        primaryColor: companyTheme.primaryColor,
+                        onBack: notifier.backToReview,
+                        onSignAndSend: () async {
                           final success = await notifier.submitNotice();
                           if (success && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  'Vacation notice registered successfully',
+                                  'Vacation notice signed and sent',
                                   style: AppTypography.sans(
                                     fontSize: 14,
                                     color: AppColors.pureWhite,
@@ -179,6 +193,15 @@ class VacationNoticeSheet extends ConsumerWidget {
                               ),
                             );
                           }
+                        },
+                      )
+                    : _NoticeFormView(
+                        state: state,
+                        notifier: notifier,
+                        companyThemePrimary: companyTheme.primaryColor,
+                        formatDate: _formatDate,
+                        onSubmit: () async {
+                          notifier.proceedToReview();
                         },
                       ),
               ),
@@ -362,69 +385,81 @@ class _ActiveNoticeView extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.md),
+        _SignaturesCard(
+          tenantName: 'You',
+          tenantSigType: notice.tenantSignatureType,
+          tenantSigData: notice.tenantSignatureData,
+          tenantSignedAt: notice.tenantSignedAt,
+          landlordName: notice.landlordSignedBy ?? 'Property Manager',
+          landlordSigType: notice.landlordSignatureType,
+          landlordSigData: notice.landlordSignatureData,
+          landlordSignedAt: notice.landlordSignedAt,
+        ),
         const SizedBox(height: AppSpacing.lg),
 
-        OutlinedButton(
-          key: const ValueKey('withdraw_vacation_notice_button'),
-          onPressed: () {
-            showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(
-                  'Withdraw vacation notice?',
-                  style: AppTypography.editorialSerif(
-                    fontSize: 20,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                content: Text(
-                  'This will cancel your scheduled move-out date and inform property management.',
-                  style: AppTypography.sans(
-                    fontSize: 14,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: Text(
-                      'Keep notice',
-                      style: AppTypography.sans(color: AppColors.textMuted),
+        if (!notice.isCountersigned)
+          OutlinedButton(
+            key: const ValueKey('withdraw_vacation_notice_button'),
+            onPressed: () {
+              showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(
+                    'Withdraw vacation notice?',
+                    style: AppTypography.editorialSerif(
+                      fontSize: 20,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(ctx).pop(true);
-                      onWithdraw();
-                    },
-                    child: Text(
-                      'Withdraw',
-                      style: AppTypography.sans(
-                        color: AppColors.terracotta,
-                        fontWeight: FontWeight.w600,
+                  content: Text(
+                    'This will cancel your scheduled move-out date and inform property management.',
+                    style: AppTypography.sans(
+                      fontSize: 14,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: Text(
+                        'Keep notice',
+                        style: AppTypography.sans(color: AppColors.textMuted),
                       ),
                     ),
-                  ),
-                ],
+                    TextButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop(true);
+                        onWithdraw();
+                      },
+                      child: Text(
+                        'Withdraw',
+                        style: AppTypography.sans(
+                          color: AppColors.terracotta,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              side: const BorderSide(color: AppColors.borderStrong),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
-            );
-          },
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            side: const BorderSide(color: AppColors.borderStrong),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              'Withdraw notice',
+              style: AppTypography.sans(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.terracotta,
+              ),
             ),
           ),
-          child: Text(
-            'Withdraw notice',
-            style: AppTypography.sans(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: AppColors.terracotta,
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -885,7 +920,7 @@ class _NoticeFormView extends StatelessWidget {
                     ),
                   )
                 : Text(
-                    'Submit vacation notice',
+                    'Review & sign',
                     style: AppTypography.sans(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
@@ -1249,6 +1284,500 @@ class _RequirementChecklistRow extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ReviewNoticeView extends StatelessWidget {
+  const _ReviewNoticeView({
+    required this.state,
+    required this.account,
+    required this.formatDate,
+    required this.primaryColor,
+    required this.onBack,
+    required this.onAddSignature,
+  });
+
+  final VacationNoticeUiState state;
+  final TenantAccountState account;
+  final String Function(DateTime?) formatDate;
+  final Color primaryColor;
+  final VoidCallback onBack;
+  final VoidCallback onAddSignature;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.pageBackground,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.borderLight),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    account.company.name,
+                    style: AppTypography.sans(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  Text(
+                    account.accountNumber,
+                    style: AppTypography.sans(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Notice to Vacate',
+                style: AppTypography.editorialSerif(
+                  fontSize: 26,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: _DocField(
+                      label: 'Issued by',
+                      value: account.tenant.name,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _DocField(label: 'Unit', value: account.unitTitle),
+                  ),
+                ],
+              ),
+              const Divider(
+                height: AppSpacing.lg,
+                color: AppColors.borderLight,
+              ),
+              _DocLine(
+                label: 'Vacating date',
+                value: formatDate(state.vacatingDate),
+              ),
+              _DocLine(
+                label: 'Inspection',
+                value:
+                    '${formatDate(state.inspectionDate)} · ${state.inspectionTimeSlot}',
+              ),
+              _DocLine(label: 'Reason', value: state.selectedReason),
+              _DocLine(
+                label: 'Deposit held',
+                value: formatKes(account.tenancy.deposit),
+              ),
+              _DocLine(
+                label: 'Current balance',
+                value: formatKes(account.balance.abs()),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.statusPartialBackground,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: AppColors.statusPartialText,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'By signing, both parties confirm the move-out date, inspection schedule, and deposit settlement terms.',
+                        style: AppTypography.sans(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _SignaturesCard(
+          tenantName: account.tenant.name,
+          tenantSigType: null,
+          tenantSigData: null,
+          tenantSignedAt: null,
+          landlordName: account.company.name,
+          landlordSigType: null,
+          landlordSigData: null,
+          landlordSignedAt: null,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.warning_amber_rounded,
+              size: 15,
+              color: AppColors.statusPartialText,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              'Awaiting your signature',
+              style: AppTypography.sans(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.statusPartialText,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                key: const ValueKey('back_to_vacation_form_button'),
+                onPressed: onBack,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  side: const BorderSide(color: AppColors.borderLight),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  'Edit',
+                  style: AppTypography.sans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                key: const ValueKey('add_vacation_signature_button'),
+                onPressed: onAddSignature,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  backgroundColor: primaryColor,
+                  foregroundColor: AppColors.pureWhite,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  'Add signature',
+                  style: AppTypography.sans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SignNoticeView extends StatelessWidget {
+  const _SignNoticeView({
+    required this.state,
+    required this.notifier,
+    required this.primaryColor,
+    required this.onBack,
+    required this.onSignAndSend,
+  });
+
+  final VacationNoticeUiState state;
+  final VacationNoticeNotifier notifier;
+  final Color primaryColor;
+  final VoidCallback onBack;
+  final Future<void> Function() onSignAndSend;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Your signature',
+          textAlign: TextAlign.center,
+          style: AppTypography.editorialSerif(
+            fontSize: 24,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Draw your name or type it below',
+          textAlign: TextAlign.center,
+          style: AppTypography.sans(fontSize: 13, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SignaturePad(
+          signatureType: state.signatureType,
+          drawnPath: state.drawnPath,
+          typedSignature: state.typedSignature,
+          onTypeChanged: notifier.setSignatureType,
+          onDrawnPathChanged: notifier.updateDrawnPath,
+          onTypedChanged: notifier.updateTypedSignature,
+          accentColor: primaryColor,
+        ),
+        if (state.submitError != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            state.submitError!,
+            style: AppTypography.sans(
+              fontSize: 13,
+              color: AppColors.statusUnpaidText,
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: state.isSubmitting ? null : onBack,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  side: const BorderSide(color: AppColors.borderLight),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  'Back',
+                  style: AppTypography.sans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              flex: 2,
+              child: ElevatedButton(
+                key: const ValueKey('sign_and_send_vacation_notice_button'),
+                onPressed: state.isSubmitting || !state.hasValidSignature
+                    ? null
+                    : onSignAndSend,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  backgroundColor: primaryColor,
+                  foregroundColor: AppColors.pureWhite,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                child: Text(
+                  state.isSubmitting ? 'Sending…' : 'Sign & send',
+                  style: AppTypography.sans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SignaturesCard extends StatelessWidget {
+  const _SignaturesCard({
+    required this.tenantName,
+    required this.tenantSigType,
+    required this.tenantSigData,
+    required this.tenantSignedAt,
+    required this.landlordName,
+    required this.landlordSigType,
+    required this.landlordSigData,
+    required this.landlordSignedAt,
+  });
+
+  final String tenantName;
+  final String? tenantSigType;
+  final String? tenantSigData;
+  final String? tenantSignedAt;
+  final String landlordName;
+  final String? landlordSigType;
+  final String? landlordSigData;
+  final String? landlordSignedAt;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.pageBackground,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tenant ($tenantName)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SignatureDisplay(type: tenantSigType, data: tenantSigData),
+                const Divider(height: 8, color: AppColors.borderStrong),
+                Text(
+                  tenantSignedAt != null
+                      ? 'Signed ${BillingDates.formatDayMonth(tenantSignedAt!.substring(0, 10))}'
+                      : 'Pending signature',
+                  style: AppTypography.sans(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  landlordName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.sans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SignatureDisplay(type: landlordSigType, data: landlordSigData),
+                const Divider(height: 8, color: AppColors.borderStrong),
+                Text(
+                  landlordSignedAt != null
+                      ? 'Signed ${BillingDates.formatDayMonth(landlordSignedAt!.substring(0, 10))}'
+                      : 'Awaiting countersignature',
+                  style: AppTypography.sans(
+                    fontSize: 11,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DocLine extends StatelessWidget {
+  const _DocLine({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: AppTypography.sans(
+                fontSize: 12,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            flex: 3,
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: AppTypography.sans(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DocField extends StatelessWidget {
+  const _DocField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTypography.sans(fontSize: 11, color: AppColors.textMuted),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: AppTypography.sans(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
           ),
         ),
       ],

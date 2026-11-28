@@ -106,7 +106,7 @@ void main() {
       await notifier.submitNotice();
       expect(container.read(vacationNoticeProvider).hasActiveNotice, isTrue);
 
-      notifier.withdrawNotice();
+      await notifier.withdrawNotice();
       expect(container.read(vacationNoticeProvider).hasActiveNotice, isFalse);
     });
   });
