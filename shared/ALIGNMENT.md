@@ -1,7 +1,7 @@
 # App ↔ admin alignment
 
 Makazi has two front ends: the tenant app (Flutter, repo root) and the admin
-(Astro, `PropAdmin/`). This is the checklist that keeps them saying the same
+(Astro, `MakaziAdmin/`). This is the checklist that keeps them saying the same
 thing. "Guard" is what fails if they drift.
 
 | Aspect | Tenant app | Admin | Guard |

@@ -62,7 +62,7 @@ save(tile(512, rounded=False), ROOT / 'web/icons/Icon-maskable-512.png', opaque=
 save(tile(32, rounded=True), ROOT / 'web/favicon.png')
 
 # Admin favicons.
-admin = ROOT / 'PropAdmin/public'
+admin = ROOT / 'MakaziAdmin/public'
 tile(64, rounded=True).save(admin / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
 save(tile(180, rounded=False), admin / 'apple-touch-icon.png', opaque=True)
 points = ' '.join(f'{x},{y}' for x, y in M)

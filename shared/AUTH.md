@@ -44,14 +44,14 @@ The admin site runs on the server (`output: 'server'`, Node adapter), and
 `src/middleware.ts` redirects anyone without a valid session to `/login`.
 No tenant data is in any prebuilt file.
 
-- One local admin in `PropAdmin/.env`, created by `npm run admin:create`:
+- One local admin in `MakaziAdmin/.env`, created by `npm run admin:create`:
   generated password, stored only as a scrypt hash.
 - HMAC-signed session cookie: HttpOnly, SameSite=Lax, Secure over HTTPS,
   12 hours. Signed-in pages are sent with `Cache-Control: no-store`.
 - Astro's origin check blocks cross-site form posts. Sign-out is POST only.
   Only same-site paths are allowed in `?next=` (no open redirects).
 - 5 failed sign-ins per email and IP lock that pair out for 15 minutes.
-- Code: `PropAdmin/src/lib/auth/`, `src/pages/login.astro`,
+- Code: `MakaziAdmin/src/lib/auth/`, `src/pages/login.astro`,
   `src/pages/logout.ts`.
 
 Phase 2 swaps `lib/auth/session.ts` for Supabase sessions (`@supabase/ssr`)

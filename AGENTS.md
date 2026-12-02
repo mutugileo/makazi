@@ -1,6 +1,6 @@
-# PropMgtApp Agent Rules & Guidelines
+# MakaziTenant Agent Rules & Guidelines
 
-`PropMgtApp` is the tenant-facing cross-platform mobile application for Makazi, built with **Flutter** and **Riverpod**.
+`MakaziTenant` is the tenant-facing cross-platform mobile application for Makazi, built with **Flutter** and **Riverpod**.
 
 ---
 

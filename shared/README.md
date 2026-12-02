@@ -26,15 +26,15 @@ a second demo landlord, Savanna Homes Ltd, so tests prove the two never mix.
 
 The owner's spreadsheet (one row per tenant per month) is the contract both
 surfaces implement. The tenant app (Flutter, repo root) and the admin
-(`PropAdmin/`, Astro) read the same seed and apply the same rules.
+(`MakaziAdmin/`, Astro) read the same seed and apply the same rules.
 
 | File | What it is |
 | --- | --- |
 | `billing-seed.json` | Everything both apps show, for every company: companies (settings, numbering, plan), properties, units, tenants, staff, tenancies, meter readings, payments, repair tickets and messages. |
-| `test/fixtures/billing-fixture-expected.json` | Bills computed by the TypeScript engine from `test/fixtures/billing-fixture.json`; regenerate with `node PropAdmin/scripts/billing-parity.ts`. The Dart engine is tested against it (`test/unit/billing_parity_test.dart`). |
+| `test/fixtures/billing-fixture-expected.json` | Bills computed by the TypeScript engine from `test/fixtures/billing-fixture.json`; regenerate with `node MakaziAdmin/scripts/billing-parity.ts`. The Dart engine is tested against it (`test/unit/billing_parity_test.dart`). |
 | `seed/generate.ts` | Regenerates both files plus one app slice per demo tenant (`lib/core/billing/seed/tenant_seed.g.dart`). Each company has its own random stream, so adding a company never changes another's numbers. Run `node shared/seed/generate.ts` (Node 23.6+). |
 
-Engines: `PropAdmin/src/lib/billing.ts` and `lib/core/billing/billing_engine.dart`.
+Engines: `MakaziAdmin/src/lib/billing.ts` and `lib/core/billing/billing_engine.dart`.
 
 Shared vocabularies (same wire values in both apps and, later, the database):
 
@@ -45,7 +45,7 @@ Shared vocabularies (same wire values in both apps and, later, the database):
 - Staff role: `owner` · `manager` · `caretaker`; each property has a `managerId`, who is the person tenants chat with
 - Messages: one thread per tenancy; `readByStaffAt` drives the admin's unread count
 
-Colours: `PropAdmin/src/styles/global.css` (@theme) is the palette; the app's
+Colours: `MakaziAdmin/src/styles/global.css` (@theme) is the palette; the app's
 `AppColors` must match it (`test/unit/design_tokens_test.dart`).
 Change both together, regenerate, and run `flutter test`.
 

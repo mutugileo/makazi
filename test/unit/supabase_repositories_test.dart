@@ -21,7 +21,7 @@ void main() {
 
     test('no service-role key is compiled into the app', () {
       // The service role bypasses row-level security; it lives only on
-      // servers (PropAdmin/.env), never in lib/.
+      // servers (MakaziAdmin/.env), never in lib/.
       for (final file in Directory('lib').listSync(recursive: true)) {
         if (file is! File || !file.path.endsWith('.dart')) continue;
         final source = file.readAsStringSync();

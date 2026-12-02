@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prop_mgt_app/core/theme/app_colors.dart';
 
-// The admin's @theme in PropAdmin/src/styles/global.css is the palette's
+// The admin's @theme in MakaziAdmin/src/styles/global.css is the palette's
 // source of truth. This fails as soon as the app's colours drift from it.
 
 const _pairs = <String, Color>{
@@ -40,9 +40,9 @@ const _pairs = <String, Color>{
 };
 
 void main() {
-  final file = File('PropAdmin/src/styles/global.css').existsSync()
-      ? File('PropAdmin/src/styles/global.css')
-      : File('../PropAdmin/src/styles/global.css');
+  final file = File('MakaziAdmin/src/styles/global.css').existsSync()
+      ? File('MakaziAdmin/src/styles/global.css')
+      : File('../MakaziAdmin/src/styles/global.css');
   final css = file.readAsStringSync();
   final tokens = {
     for (final m in RegExp(

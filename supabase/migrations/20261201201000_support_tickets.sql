@@ -191,7 +191,8 @@ as $$
 declare
   updated_row public.support_tickets;
 begin
-  if auth.uid() is not null and p_company_id not in (select app.admin_company_ids()) then
+  if coalesce(auth.role(), '') <> 'service_role'
+     and (auth.uid() is null or p_company_id not in (select app.admin_company_ids())) then
     raise exception 'You do not have access to this company.' using errcode = '42501';
   end if;
 
