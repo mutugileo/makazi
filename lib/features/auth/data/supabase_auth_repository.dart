@@ -114,6 +114,29 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() => _sb.auth.signOut();
 
+  Future<bool> hasCredentialsChanged() async {
+    try {
+      final session = _sb.auth.currentSession;
+      if (session == null) return false;
+      final res = await _sb.auth.getUser().timeout(const Duration(seconds: 6));
+      final user = res.user;
+      if (user == null) return true;
+      final updatedAtStr =
+          user.userMetadata?['credentials_updated_at'] as String?;
+      final lastSignInStr = user.lastSignInAt;
+      if (updatedAtStr == null || lastSignInStr == null) return false;
+      final updatedAt = DateTime.tryParse(updatedAtStr);
+      final lastSignIn = DateTime.tryParse(lastSignInStr);
+      if (updatedAt == null || lastSignIn == null) return false;
+      return updatedAt.isAfter(lastSignIn);
+    } on AuthException catch (e) {
+      final code = int.tryParse(e.statusCode ?? '') ?? 0;
+      return code == 401 || code == 403 || code == 404;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   String? get currentUserId => _sb.auth.currentUser?.id;
 

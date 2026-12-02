@@ -52,6 +52,18 @@ final liveTenantSeedProvider = FutureProvider<BillingSeed?>((ref) async {
   return seed;
 }, retry: (_, _) => null);
 
+class ForceLogoutSignalNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void trigger() => state++;
+}
+
+final forceLogoutSignalProvider =
+    NotifierProvider<ForceLogoutSignalNotifier, int>(
+      ForceLogoutSignalNotifier.new,
+    );
+
 /// Live mode: refetches when the admin changes something for this tenant,
 /// and shows the manager typing. Kept alive by the screen that shows data.
 final tenantRealtimeProvider = Provider<TenantRealtime?>((ref) {
@@ -79,6 +91,9 @@ final tenantRealtimeProvider = Provider<TenantRealtime?>((ref) {
         onTyping: (isTyping) {
           final typing = ref.read(managerTypingProvider.notifier);
           isTyping ? typing.showTyping() : typing.hideTyping();
+        },
+        onForceLogout: () {
+          ref.read(forceLogoutSignalProvider.notifier).trigger();
         },
       );
   ref.onDispose(realtime.dispose);

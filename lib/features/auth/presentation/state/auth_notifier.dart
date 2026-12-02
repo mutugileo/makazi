@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/auth_repository.dart';
+import '../../data/supabase_auth_repository.dart';
 import '../../data/biometric_unlock.dart';
 import '../../data/device_lock_store.dart';
 import '../../domain/auth_models.dart';
@@ -424,6 +425,28 @@ class AuthNotifier extends Notifier<AuthState> {
     await _repository.signOut();
     if (!ref.mounted) return;
     state = AuthState(stage: AuthStage.signedOut, phone: state.phone);
+  }
+
+  Future<void> forceSignOut({
+    String message = 'Your login details were updated. Sign in again.',
+  }) async {
+    await _lockStore.clear();
+    _cachedLock = null;
+    _pin = null;
+    await _repository.signOut();
+    if (!ref.mounted) return;
+    state = AuthState(
+      stage: AuthStage.signedOut,
+      phone: state.phone,
+      errorText: message,
+    );
+  }
+
+  Future<void> checkSessionValidity() async {
+    final repo = _repository;
+    if (repo is SupabaseAuthRepository && await repo.hasCredentialsChanged()) {
+      await forceSignOut();
+    }
   }
 
   void _endSession(String message) {

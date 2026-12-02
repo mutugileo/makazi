@@ -25,6 +25,14 @@ class TenantDataGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(liveDataProvider)) return child;
     ref.watch(tenantRealtimeProvider);
+    ref.listen<int>(forceLogoutSignalProvider, (_, _) {
+      ref.read(authProvider.notifier).forceSignOut();
+    });
+    ref.listen(liveTenantSeedProvider, (_, next) {
+      if (next.hasValue && !next.isLoading) {
+        ref.read(authProvider.notifier).checkSessionValidity();
+      }
+    });
     final data = ref.watch(liveTenantSeedProvider);
     final motion =
         Theme.of(context).extension<AppMotionThemeExtension>() ??

@@ -320,6 +320,7 @@ class SupabaseBillingRepository {
     required String tenancyId,
     required void Function() onChanged,
     required void Function(bool isTyping) onTyping,
+    void Function()? onForceLogout,
   }) {
     final sb = _sb;
     final company = sb
@@ -329,6 +330,10 @@ class SupabaseBillingRepository {
     final tenancy = sb
         .channel('makazi:tenancy:$tenancyId')
         .onBroadcast(event: 'data_updated', callback: (_) => onChanged())
+        .onBroadcast(
+          event: 'force_logout',
+          callback: (_) => onForceLogout?.call(),
+        )
         .onBroadcast(event: 'message_sent', callback: (_) => onChanged())
         .onBroadcast(
           event: 'typing',
